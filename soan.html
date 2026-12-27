@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soạn đề tangram</title>
+<link rel="stylesheet" href="style.css">
+<input id="ten" placeholder="Tên đề"><input id="nguoi" placeholder="Người soạn">
+<select id="so">
+    <option value="1">1 bộ</option>
+    <option value="2">2 bộ</option>
+    <option value="3">3 bộ</option>
+</select>
+<select id="kho">
+    <option>Dễ</option>
+    <option>Vừa</option>
+    <option>Khó</option>
+</select>
+<div><button id="lat">Lật</button><button id="xuat">Xuất file</button><label class="nut">Mở file<input id="mo"
+            type="file" accept=".json" hidden></label></div>
+<div>Bấm vào mảnh để xoay, kéo để di chuyển.</div>
+<svg id="s"></svg>
+<script src="tangram.js"></script>
+<script>
+    let manh = taoBo(1), bang = Bang(s, manh);
+    const dung = () => bang = Bang(s, manh);
+    so.onchange = () => { if (confirm('Đổi số bộ sẽ xếp lại từ đầu?')) { manh = taoBo(+so.value); dung() } else so.value = manh.length / 7 };
+    lat.onclick = () => bang.lat();
+    xuat.onclick = () => {
+        if (!ten.value.trim() || !nguoi.value.trim()) return alert('Nhập tên đề và người soạn nhé');
+        if (manh.some(m => dinh(m).some(p => p[1] > KHAY + .01))) return alert('Đưa hết các mảnh lên trên vạch nét đứt');
+        const de = { ten: ten.value.trim(), nguoiSoan: nguoi.value.trim(), soBo: +so.value, doKho: kho.value, manh };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(de)], { type: 'application/json' }));
+        a.download = (so.value + 'bo_' + de.ten + '_' + de.nguoiSoan).replace(/[^\p{L}\p{N}]+/gu, '-') + '.json'; a.click();
+    };
+    mo.onchange = async () => {
+        try {
+            const d = JSON.parse(await mo.files[0].text()); manh = d.manh; dung();
+            ten.value = d.ten; nguoi.value = d.nguoiSoan; so.value = d.soBo; kho.value = d.doKho;
+        } catch { alert('File đề bị lỗi') }
+        mo.value = '';
+    };
+</script>
