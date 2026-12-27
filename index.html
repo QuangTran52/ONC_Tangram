@@ -352,6 +352,9 @@
   })).catch(() => { });
   (async () => {
     try {
+      // ưu tiên file gom sẵn, không bị giới hạn lượt tải
+      const gom = await fetch('de.json', { cache: 'no-cache' });
+      if (gom.ok) { tatCa = await gom.json(); return danhSach() }
       const user = location.hostname.split('.')[0], goc = location.hostname;
       const seg = location.pathname.replace(/[^/]*$/, '').split('/').filter(Boolean);
       // thử repo dự án trước, rồi tới repo user.github.io
