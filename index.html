@@ -352,12 +352,19 @@
   })).catch(() => { });
   (async () => {
     try {
-      const user = location.hostname.split('.')[0], repo = location.pathname.split('/')[1] || location.hostname;
-      const r = await fetch('https://api.github.com/repos/' + user + '/' + repo + '/contents/de');
-      if (!r.ok) throw 0;
+      const user = location.hostname.split('.')[0], goc = location.hostname;
+      const seg = location.pathname.replace(/[^/]*$/, '').split('/').filter(Boolean);
+      // thử repo dự án trước, rồi tới repo user.github.io
+      const thu2 = [[seg[0] || goc, seg.slice(1)], [goc, seg]];
+      let r;
+      for (const [repo, sub] of thu2) {
+        r = await fetch('https://api.github.com/repos/' + user + '/' + repo + '/contents/' + [...sub, 'de'].join('/'));
+        if (r.status !== 404) break;
+      }
+      if (!r.ok) throw r.status;
       const files = (await r.json()).filter(f => f.name.endsWith('.json'));
       tatCa = (await Promise.all(files.map(f => fetch('de/' + encodeURIComponent(f.name)).then(x => x.json()).catch(() => null)))).filter(Boolean);
       danhSach();
-    } catch { ds.textContent = 'Không tải được đề. Kiểm tra mạng rồi tải lại trang.' }
+    } catch (e) { ds.textContent = 'Không tải được đề. ' + (e === 404 ? 'Không thấy thư mục de trong repo (lỗi 404).' : e === 403 ? 'GitHub đang giới hạn lượt tải, đợi một lúc nhé (lỗi 403).' : 'Lỗi: ' + (e.message || e)) }
   })();
 </script>
