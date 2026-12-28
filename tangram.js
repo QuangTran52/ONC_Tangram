@@ -14,6 +14,95 @@ function dinh(m) {
     const a = m.goc * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     return LOAI[m.loai].p.map(([x, y]) => { if (m.lat) x = -x; return [m.x + x * c - y * s, m.y + x * s + y * c] });
 }
+
+// I love AI
+// Tạo đề ngẫu nhiên: ghép lần lượt từng mảnh, cạnh áp cạnh, không chồng lên nhau
+function taoNgauNhien(n = 1, kho = 'Vừa') {
+    const EPS = .02;
+    // đề càng khó thì càng ưu tiên ghép khít (đường viền ít lộ hình từng mảnh)
+    const uuTien = { 'Dễ': 0, 'Vừa': 1, 'Khó': 2.5 }[kho] ?? 1;
+    const tron = a => {
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    };
+    const canh = P => P.map((a, i) => [a, P[(i + 1) % P.length]]);
+
+    // hai đa giác lồi có chồng nhau không (chạm cạnh thì không tính)
+    function chong(P, Q) {
+        return [...canh(P), ...canh(Q)].every(([a, b]) => {
+            const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+            const chieu = R => R.map(([x, y]) => (y * dx - x * dy) / d);
+            const p = chieu(P), q = chieu(Q);
+            return Math.min(Math.max(...p), Math.max(...q)) - Math.max(Math.min(...p), Math.min(...q)) > EPS;
+        });
+    }
+
+    // độ dài đoạn hai cạnh áp vào nhau (0 nếu không áp)
+    function ap([a, b], [c, d]) {
+        const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+        const lech = ([x, y]) => Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / L;
+        if (lech(c) > EPS || lech(d) > EPS) return 0;
+        const t = ([x, y]) => ((x - a[0]) * dx + (y - a[1]) * dy) / L;
+        return Math.max(0, Math.min(L, Math.max(t(c), t(d))) - Math.max(0, Math.min(t(c), t(d))));
+    }
+
+    const gioiHan = dsDinh => {
+        const xs = dsDinh.map(p => p[0]), ys = dsDinh.map(p => p[1]);
+        return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    };
+
+    function thu() {
+        const loai = tron(Array.from({ length: n * 7 }, (_, i) => Object.keys(LOAI)[i % 7]));
+        const manh = [], hinh = [];
+        for (const l of loai) {
+            const ungVien = [];
+            for (const lat of l === 'binhhanh' ? [false, true] : [false])
+                for (let goc = 0; goc < 360; goc += 45) {
+                    const m = { loai: l, x: 0, y: 0, goc, lat };
+                    const P = dinh(m);
+                    if (!manh.length) { ungVien.push({ m, P, diem: 0 }); continue }
+                    // cho đỉnh của mảnh mới trùng với đỉnh của các mảnh đã đặt
+                    for (const Q of hinh) for (const q of Q) for (const p of P) {
+                        const x = q[0] - p[0], y = q[1] - p[1];
+                        ungVien.push({ m: { ...m, x, y }, P: P.map(([u, v]) => [u + x, v + y]) });
+                    }
+                }
+            // xét theo thứ tự ngẫu nhiên, giữ lại vài vị trí hợp lệ rồi chọn
+            const hopLe = [];
+            for (const u of tron(ungVien)) {
+                const [x1, x2, y1, y2] = gioiHan([...hinh.flat(), ...u.P]);
+                if (x2 - x1 > W - 1 || y2 - y1 > KHAY - 1) continue;
+                if (hinh.some(Q => chong(u.P, Q))) continue;
+                let tiepXuc = 0;
+                for (const Q of hinh) for (const e of canh(u.P)) for (const f of canh(Q)) tiepXuc += ap(e, f);
+                // phải chung một đoạn cạnh, không chỉ chạm nhau ở góc
+                if (manh.length && tiepXuc < .5) continue;
+                hopLe.push({ ...u, diem: tiepXuc });
+                if (hopLe.length >= 25) break;
+            }
+            if (!hopLe.length) return null;
+            const trongSo = hopLe.map(u => Math.exp(uuTien * u.diem));
+            let r = Math.random() * trongSo.reduce((a, b) => a + b, 0), i = 0;
+            while (i < hopLe.length - 1 && (r -= trongSo[i]) > 0) i++;
+            manh.push(hopLe[i].m);
+            hinh.push(hopLe[i].P);
+        }
+        // đưa cả hình vào giữa vùng phía trên vạch nét đứt
+        const [x1, x2, y1, y2] = gioiHan(hinh.flat());
+        manh.forEach(m => { m.x += (W - x1 - x2) / 2; m.y += (KHAY - y1 - y2) / 2 });
+        return manh;
+    }
+
+    for (let lan = 0; lan < 50; lan++) {
+        const kq = thu();
+        if (kq) return kq;
+    }
+    return taoBo(n); // hầu như không xảy ra
+}
+
 function taoBo(n) {
     return Array.from({ length: n * 7 }, (_, i) => ({ loai: Object.keys(LOAI)[i % 7], x: (NGANG ? W : 0) + 2 + (i % 4) * 4, y: (NGANG ? 0 : KHAY) + 2 + Math.floor(i / 4) * 3, goc: 0, lat: false }));
 }
@@ -30,9 +119,9 @@ function Bang(svg, manh, bong = [], xong = () => { }) {
     function paint() {
         svg.innerHTML = '';
         ve(svg, 'line', { x1: NGANG ? W : 0, x2: W, y1: NGANG ? 0 : KHAY, y2: NGANG ? H : KHAY, stroke: '#bbb', 'stroke-width': .05, 'stroke-dasharray': '.3' });
-        bong.forEach(m => ve(svg, 'polygon', { points: dinh(m).join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': .08 }));
+        bong.forEach(m => ve(svg, 'polygon', { points: dinh(m).join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': 0.02 }));
         manh.forEach(m => {
-            const el = ve(svg, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau, stroke: m === chon ? '#222' : '#fff', 'stroke-width': m === chon ? .14 : .06 });
+            const el = ve(svg, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau, stroke: m === chon ? '#222' : '#fff', 'stroke-width': .06 });
             el.onpointerdown = e => {
                 chon = m; const p = vitri(e); keo = { dx: m.x - p.x, dy: m.y - p.y, cx: e.clientX, cy: e.clientY, di: false };
                 manh.push(...manh.splice(manh.indexOf(m), 1));
@@ -58,6 +147,13 @@ function Bang(svg, manh, bong = [], xong = () => { }) {
         chon.y = Math.min(H, Math.max(0, p.y + keo.dy)); paint();
     };
     svg.onpointerup = () => { if (keo) { if (!keo.di) chon.goc = (chon.goc + 45) % 360; keo = null; hit(); paint(); xong() } };
+    svg.onpointerdown = e => {
+        if (e.target.tagName !== 'polygon') {
+            chon = null;
+            keo = null;
+            paint();
+        }
+    };
     svg.onpointercancel = () => { keo = null };
     paint();
     return {
