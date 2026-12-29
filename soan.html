@@ -17,7 +17,6 @@
 </select>
 <div>
     <button id="lat">Lật</button>
-    <button id="ngauNhien">🎲 Tạo đề ngẫu nhiên</button>
     <button id="xuat">Xuất file</button>
     <label class="nut">Mở file
         <input id="mo" type="file" accept=".json" hidden>
@@ -27,8 +26,8 @@
 <svg id="s"></svg>
 <script src="tangram.js"></script>
 <script>
-    let manh = taoBo(1), bang = Bang(s, manh), bong = [];
-    const dung = () => bang = Bang(s, manh, bong);
+    let manh = taoBo(1), bang = Bang(s, manh);
+    const dung = () => bang = Bang(s, manh);
     so.onchange = () => { if (confirm('Đổi số bộ sẽ xếp lại từ đầu?')) { manh = taoBo(+so.value); dung() } else so.value = manh.length / 7 };
     lat.onclick = () => bang.lat();
     xuat.onclick = () => {
@@ -40,14 +39,13 @@
         a.download = (so.value + 'bo_' + de.ten + '_' + de.nguoiSoan).replace(/[^\p{L}\p{N}]+/gu, '-') + '.json'; a.click();
     };
     mo.onchange = async () => {
+        if (!mo.files[0]) return;
         try {
-            const d = JSON.parse(await mo.files[0].text()); manh = d.manh; dung();
-            ten.value = d.ten; nguoi.value = d.nguoiSoan; so.value = d.soBo; kho.value = d.doKho;
+            const d = JSON.parse(await mo.files[0].text());
+            if (!Array.isArray(d?.manh)) throw 0;
+            manh = d.manh; dung();
+            ten.value = d.ten || ''; nguoi.value = d.nguoiSoan || ''; so.value = d.soBo || manh.length / 7; kho.value = d.doKho || 'Vừa';
         } catch { alert('File đề bị lỗi') }
         mo.value = '';
-    };
-    ngauNhien.onclick = () => {
-        manh = taoNgauNhien();
-        dung();
     };
 </script>

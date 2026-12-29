@@ -32,21 +32,29 @@
 
   header {
     display: flex;
-    gap: 24px;
+    flex-direction: column;
+    gap: 8px;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap
+    margin: 4px 0 14px
   }
 
   h1 {
-    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-size: clamp(2rem, 5.5vw, 3.1rem);
     font-weight: 800;
     line-height: 1.1;
-    margin: 8px 0
+    margin: 4px 0
+  }
+
+  .phu {
+    margin: 0;
+    font-size: 1.1rem;
+    opacity: .85
   }
 
   #hero {
-    width: 130px;
+    width: 104px;
+    height: 104px;
     overflow: visible
   }
 
@@ -98,12 +106,29 @@
 
   #ds {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
-    margin-top: 16px
+    margin-top: 20px
+  }
+
+  @media(max-width:780px) {
+    #ds {
+      grid-template-columns: repeat(3, minmax(0, 1fr))
+    }
+  }
+
+  @media(max-width:480px) {
+    #ds {
+      grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
   }
 
   #ds button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
     margin: 0;
     padding: 12px;
     border-top: 12px solid var(--c)
@@ -111,14 +136,14 @@
 
   #ds svg {
     width: 100%;
-    height: 110px;
+    height: 104px;
     display: block
   }
 
   #ds small {
     display: block;
     color: var(--c);
-    font-size: 1rem
+    font-size: .95rem
   }
 
   #s {
@@ -263,6 +288,50 @@
   body.dang .bay {
     display: none
   }
+
+  .vao {
+    animation: vao .4s cubic-bezier(.2, 1.5, .4, 1) both;
+    transform-box: fill-box;
+    transform-origin: center
+  }
+
+  @keyframes vao {
+    from {
+      opacity: 0;
+      scale: .72;
+      translate: 0 .6px
+    }
+  }
+
+  .giai-manh {
+    animation: loGiai .45s cubic-bezier(.2, 1.6, .4, 1) both;
+    transform-box: fill-box;
+    transform-origin: center
+  }
+
+  @keyframes loGiai {
+    from {
+      opacity: 0;
+      scale: .5;
+      rotate: -12deg
+    }
+  }
+
+  .lac {
+    animation: lac .45s ease
+  }
+
+  @keyframes lac {
+    25% {
+      rotate: -10deg;
+      scale: 1.08
+    }
+
+    60% {
+      rotate: 8deg;
+      scale: 1.1
+    }
+  }
 </style>
 <i class="bay" style="left:3%;top:18%">🎈</i><i class="bay" style="right:4%;top:12%;animation-delay:-2s">⭐</i><i
   class="bay" style="left:5%;bottom:8%;animation-delay:-3s">🐱</i><i class="bay"
@@ -271,57 +340,65 @@
   <div id="menu">
     <header><svg id="hero" viewBox="6 4 4 4" aria-hidden="true"></svg>
       <div>
-        <h1>Mình ghép hình nào!</h1>Chọn một hình bạn thích nhé
+        <h1>Mình ghép hình nào!</h1>
+        <p class="phu">Chọn một hình bạn thích nhé</p>
       </div>
     </header>
     <p id="loc"><button data-n="1">1 bộ</button><button data-n="2">2 bộ</button><button data-n="3">3 bộ</button></p>
-    <button id="rd" class="do">🎲 Đề ngẫu nhiên</button>
+    <button id="rd" class="do">🎲 Đề ngẫu nhiên</button><button id="gen" class="to">✨ Gen đề mới</button>
     <div id="ds">Đang tải đề…</div>
-    <p><label>Xem thử file đề trên máy: <input id="thu" type="file" accept=".json"></label></p>
   </div>
   <div id="choi" hidden>
     <div id="thanh"><button id="ql">← Chọn đề</button>
-      <h1 id="ten"></h1><button id="rd2" class="do">🎲 Đề khác</button><button id="giai" class="to">Lời
+      <h1 id="ten"></h1><button id="rd2" class="do">🎲 Đề khác</button><button id="gen2" class="to">✨ Gen đề</button><button id="giai" class="to">Lời
         giải</button><button id="lat">⇋ Lật</button><button id="lai">Chơi lại</button><button id="tu"></button>
     </div>
     <div id="khen"></div><svg id="s"></svg>
   </div>
 </main>
+<script id="duLieuDe" type="text/plain">[
+  {% for dataset in site.data.mydata %}
+    {{ dataset[1] | jsonify }}
+    {% unless forloop.last %},{% endunless %}
+  {% endfor %}
+]</script>
 <script src="tangram.js"></script>
 <script>
-  const tatCa = [
-    {% for dataset in site.data.mydata %}
-      {{ dataset[1] | jsonify }}
-      {% unless forloop.last %},{% endunless %}
-    {% endfor %}
-  ];
+  let tatCa = [], loiNap = false;
+  try { tatCa = JSON.parse(duLieuDe.textContent); } catch { loiNap = true; }
   let de, manh, bang, n = 1, xep = false, hien = [];
   const MUC = { 'Dễ': ['#2e9e4f', '★'], 'Vừa': ['#d97706', '★★'], 'Khó': ['#d93a2f', '★★★'] }, thuTu = Object.keys(MUC);
+  const laMay = d => d.nguoiSoan === 'máy';
   function danhSach() {
     ds.innerHTML = '';
     [...loc.children].forEach(b => b.className = +b.dataset.n === n ? 'on' : '');
-    hien = tatCa.filter(d => d.soBo === n).sort((a, b) => thuTu.indexOf(a.doKho) - thuTu.indexOf(b.doKho) || a.ten.localeCompare(b.ten, 'vi'));
+    hien = tatCa.filter(d => d.soBo === n).sort((a, b) =>
+      (laMay(b) - laMay(a)) || a.ten.localeCompare(b.ten, 'vi', { numeric: true })
+    );
     if (!hien.length) ds.textContent = 'Chưa có đề cho mục này';
-    hien.forEach(d => {
+    hien.forEach((d, i) => {
       const b = document.createElement('button'), g = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       const P = d.manh.map(dinh), xs = P.flat().map(p => p[0]), ys = P.flat().map(p => p[1]);
       g.setAttribute('viewBox', [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].join(' '));
-      P.forEach(p => ve(g, 'polygon', { points: p.join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': .08 }));
+      P.forEach(p => ve(g, 'polygon', { points: p.join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': .08, 'stroke-linejoin': 'round' }));
       const [mau, sao] = MUC[d.doKho] || MUC['Vừa'], t = document.createElement('div'), k = document.createElement('small');
       t.textContent = d.ten; k.textContent = sao + ' ' + d.doKho; b.style.setProperty('--c', mau);
+      b.style.animationDelay = `${Math.min(i, 14) * .03}s`;
       b.append(g, t, k); b.onclick = () => { de = d; moDe() }; ds.appendChild(b);
     });
   }
   function moDe() {
     menu.hidden = true; choi.hidden = false; document.body.classList.add('dang');
     NGANG = xep && innerWidth > innerHeight;
-    s.animate([{ opacity: 0, scale: .7 }, { opacity: 1, scale: 1 }], { duration: 450, easing: 'cubic-bezier(.2,1.5,.4,1)' }); ten.textContent = de.ten; khen.textContent = '';
+    s.animate([{ opacity: 0, scale: .7 }, { opacity: 1, scale: 1 }], { duration: 450, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+    ten.animate([{ opacity: 0, translate: '0 -10px' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'ease-out' });
+    ten.textContent = de.ten; khen.textContent = '';
     const P = de.manh.flatMap(dinh), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
     const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
     const dx = W / 2 - Math.min(...xs) - w / 2, dy = KHAY / 2 - Math.min(...ys) - h / 2;
     const bong = de.manh.map(m => ({ ...m, x: m.x + dx, y: m.y + dy }));
     let mo = false;
-    const khung = () => { if (!xep || mo) s.setAttribute('viewBox', [(W - w) / 2 - 1, (KHAY - h) / 2 - 1, w + 2, h + 2].join(' ')) };
+    const khung = () => { if (!xep) s.setAttribute('viewBox', [(W - w) / 2 - 1, (KHAY - h) / 2 - 1, w + 2, h + 2].join(' ')) };
     [lat, lai].forEach(b => b.hidden = !xep);
     tu.textContent = 'Xếp trên web: ' + (xep ? 'Bật' : 'Tắt');
     manh = xep ? taoBo(de.soBo) : [];
@@ -330,22 +407,34 @@
     giai.textContent = 'Lời giải';
     giai.onclick = () => {
       if (!mo && !confirm('Xem lời giải?')) return;
-      if (mo) return moDe();
-      mo = true; giai.textContent = 'Ẩn lời giải'; Bang(s, bong); khung();
+      mo = bang.giai(!mo);
+      giai.textContent = mo ? 'Ẩn lời giải' : 'Lời giải';
     };
   }
-  function ngauNhien() {
+  function taoDeMoi() {
+    const kho = thuTu[Math.floor(Math.random() * thuTu.length)];
+    return { ten: 'Đề tự gen (' + kho + ')', nguoiSoan: 'máy', soBo: n, doKho: kho, manh: taoNgauNhien(n, kho) };
+  }
+  function lacNut(b) {
+    b.classList.remove('lac'); void b.offsetWidth; b.classList.add('lac');
+  }
+  function ngauNhien(e) {
+    if (e?.currentTarget) lacNut(e.currentTarget);
     const l = hien.filter(d => d !== de);
-    if (l.length) de = l[Math.floor(Math.random() * l.length)];
-    if (hien.length) moDe();
+    de = l.length && Math.random() < .65 ? l[Math.floor(Math.random() * l.length)] : taoDeMoi();
+    moDe();
+  }
+  function genDe(e) {
+    if (e?.currentTarget) lacNut(e.currentTarget);
+    de = taoDeMoi();
+    moDe();
   }
   rd.onclick = rd2.onclick = ngauNhien;
+  gen.onclick = gen2.onclick = genDe;
   tu.onclick = () => { xep = !xep; moDe() };
   lat.onclick = () => bang.lat(); lai.onclick = moDe;
-  thu.onchange = async () => { try { de = JSON.parse(await thu.files[0].text()); moDe() } catch { alert('File đề bị lỗi') } thu.value = '' };
   ql.onclick = () => { document.body.classList.remove('dang'); menu.hidden = false; choi.hidden = true };
   loc.onclick = e => { if (e.target.dataset.n) { n = +e.target.dataset.n; danhSach() } };
-  // Trên GitHub Pages: tự lấy danh sách file trong thư mục de/
   function phao() {
     for (let i = 0; i < 60; i++) {
       const e = document.createElement('i'); e.className = 'mua';
@@ -354,10 +443,12 @@
     }
   }
   // hình mở đầu: 7 mảnh bay vào ghép thành hình vuông
-  fetch('de/1bo_Hinh-vuong.json').then(r => r.json()).then(d => d.manh.forEach((m, i) => {
+  const hinhVuong = tatCa.find(d => d.ten === 'Hình vuông' && d.soBo === 1);
+  if (hinhVuong) hinhVuong.manh.forEach((m, i) => {
     const e = ve(hero, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau });
     e.style.cssText = `--x:${Math.cos(i * .9) * 5}px;--y:${Math.sin(i * .9) * 5}px;--r:${i % 2 ? 90 : -90}deg;transform-origin:${m.x}px ${m.y}px;animation-delay:${i * .12}s`;
-  })).catch(() => { });
+  });
 
-  danhSach();
+  if (loiNap) ds.textContent = 'Không nạp được danh sách đề sẵn (cần build qua Jekyll / GitHub Pages). Bạn vẫn có thể bấm Gen đề mới ở trên.';
+  else danhSach();
 </script>

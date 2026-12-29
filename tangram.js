@@ -112,22 +112,34 @@ function ve(svg, tag, attr) {
     svg.appendChild(e); return e;
 }
 function Bang(svg, manh, bong = [], xong = () => { }) {
-    let chon = null, keo = null;
+    let chon = null, keo = null, xemGiai = false, khoiDau = true, moGiai = false;
     const day = 3 * Math.ceil(manh.length / 4) + 1, H = NGANG ? Math.max(KHAY, day) : KHAY + day, Wv = NGANG ? 2 * W : W;
     svg.setAttribute('viewBox', `0 0 ${Wv} ${H}`);
     const vitri = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     function paint() {
         svg.innerHTML = '';
         ve(svg, 'line', { x1: NGANG ? W : 0, x2: W, y1: NGANG ? 0 : KHAY, y2: NGANG ? H : KHAY, stroke: '#bbb', 'stroke-width': .05, 'stroke-dasharray': '.3' });
-        bong.forEach(m => ve(svg, 'polygon', { points: dinh(m).join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': 0.02 }));
-        manh.forEach(m => {
-            const el = ve(svg, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau, stroke: m === chon ? '#222' : '#fff', 'stroke-width': .06 });
+        if (xemGiai) {
+            bong.forEach((m, i) => {
+                const el = ve(svg, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau, stroke: '#fff', 'stroke-width': .06, opacity: manh.length ? .55 : 1, class: moGiai ? 'giai-manh' : '' });
+                el.style.pointerEvents = 'none';
+                if (moGiai) el.style.animationDelay = `${i * .035}s`;
+            });
+        } else if (bong.length) {
+            const g = ve(svg, 'g', khoiDau ? { class: 'vao' } : {});
+            g.style.pointerEvents = 'none';
+            bong.forEach(m => ve(g, 'polygon', { points: dinh(m).join(' '), fill: '#2b3a5c', stroke: '#2b3a5c', 'stroke-width': .06, 'stroke-linejoin': 'round' }));
+        }
+        manh.forEach((m, i) => {
+            const el = ve(svg, 'polygon', { points: dinh(m).join(' '), fill: LOAI[m.loai].mau, stroke: m === chon ? '#222' : '#fff', 'stroke-width': .06, class: khoiDau ? 'vao' : '' });
+            if (khoiDau) el.style.animationDelay = `${(xemGiai ? bong.length + i : i) * .025}s`;
             el.onpointerdown = e => {
                 chon = m; const p = vitri(e); keo = { dx: m.x - p.x, dy: m.y - p.y, cx: e.clientX, cy: e.clientY, di: false };
                 manh.push(...manh.splice(manh.indexOf(m), 1));
                 svg.setPointerCapture(e.pointerId); paint();
             };
         });
+        khoiDau = false; moGiai = false;
     }
     function hit() {
         let best = .35, d = null;
@@ -157,7 +169,13 @@ function Bang(svg, manh, bong = [], xong = () => { }) {
     svg.onpointercancel = () => { keo = null };
     paint();
     return {
-        lat() { if (chon) { chon.lat = !chon.lat; hit(); paint(); xong() } }
+        lat() { if (chon) { chon.lat = !chon.lat; hit(); paint(); xong() } },
+        giai(bat) {
+            xemGiai = bat ?? !xemGiai;
+            moGiai = xemGiai;
+            paint();
+            return xemGiai;
+        }
     };
 }
 function trong(x, y, P) {
