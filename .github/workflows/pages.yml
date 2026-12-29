@@ -14,7 +14,13 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: jq -s . de/*.json > de.json
+      - name: Merge mydata JSON files
+        run: |
+          if compgen -G "_data/mydata/*.json" > /dev/null; then
+            jq -s . _data/mydata/*.json > _data/mydata.json
+          else
+            echo "[]" > _data/mydata.json
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
